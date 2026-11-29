@@ -7,7 +7,7 @@
       :feature-policy $ {}
       :modules $ [] |respo.calcit/ |respo-ui.calcit/ |ws-edn.calcit/ |calcit-wss/ |calcit.std/
       :type-slots $ {} $ :dispatch-op 'app.schema/Action
-    :server $ {} (:description |) (:init-fn 'app.server/main!) (:mode :js) (:reload-fn 'app.server/reload!)
+    :server $ {} (:description |) (:init-fn 'app.server/main!) (:mode :js) (:reload-fn 'app.server/reload!) (:target :node)
       :feature-policy $ {}
       :modules $ [] |ws-edn.calcit/ |calcit-wss/ |calcit.std/ |js-ffi/
       :type-slots $ {}
@@ -47,9 +47,12 @@
         'next-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn next-store (store op)
             let
-                t $ let
-                    raw-type $ .unwrap-or (get op :type) |
-                  if (tag? raw-type) (decode-map-as raw-type Tag) :noop
+                t $ match
+                  try-decode-map-as
+                    .unwrap-or (get op :type) |
+                    , Tag
+                  (:ok value) value
+                  (:err _) :noop
               if (= t :select)
                 model/store-select store $ model/ensure-list $ .unwrap-or (get op :path) ([])
                 if (= t :add) (model/store-add-child store)
@@ -68,12 +71,8 @@
                             if (= t :select-module)
                               model/store-select-module store $ str $ .unwrap-or (get op :module) |main
                               if (= t :preview)
-                                assoc store :preview? $ let
-                                    x $ .unwrap-or (get store :preview?) false
-                                  or (nil? x)
-                                    and (bool? x)
-                                      = (decode-map-as x Bool) false
-                                    = (type-of x) :unit
+                                assoc store :preview? $ not $ model/legacy-truthy?
+                                  .unwrap-or (get store :preview?) false
                                 , store
           :examples $ []
           :schema $ quote $ Fn (Map Tag Dynamic) (Map Tag Dynamic)
@@ -88,7 +87,9 @@
             let
                 t $ .unwrap-or (get data :kind) |
               if
-                and (tag? t) (= t :store)
+                match (try-decode-map-as t Tag)
+                  (:ok tag) (= tag :store)
+                  (:err _) false
                 do
                   reset! *store $ decode-map-as
                     .unwrap-or (get data :data) ({})
@@ -112,7 +113,7 @@
           :schema $ quote $ Fn js-ffi.browser/EventHost (-> Unit) (:features :io :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (nil? build-errors) (render-app!) (println build-errors)
+            if (js-nullish? build-errors) (render-app!) (println build-errors)
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -202,7 +203,10 @@
               :tags $ #{} :portable
         'ensure-list $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn ensure-list (x)
-            if (list? x) x $ []
+            match
+              try-decode-map-as x $ List Dynamic
+              (:ok xs) xs
+              (:err _) ([])
           :examples $ []
           :schema $ quote $ Fn Dynamic
             -> $ List Dynamic
@@ -215,7 +219,7 @@
                   .unwrap-or (get tree :children) ([])
                   List Dynamic
                 child $ .unwrap $ nth children idx
-                tail $ if (list? path) (rest path) ([])
+                tail $ rest $ ensure-list path
               recur
                 decode-map-as child $ Map Tag Dynamic
                 , tail
@@ -237,6 +241,14 @@
                   {} $ :tag :root
                   []
             :tags $ #{} :portable
+        'legacy-truthy? $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn legacy-truthy? (x)
+            not $ or (nil? x)
+              and (bool? x)
+                = (decode-map-as x Bool) false
+              = (type-of x) :unit
+          :examples $ []
+          :schema $ quote $ Fn Dynamic (-> Bool) (:open :reflect)
         'new-node $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn new-node ()
             {} (:type :element) (:tag :div)
@@ -475,14 +487,15 @@
                   idx $ .unwrap $ first path
                   children $ ensure-list $ .unwrap-or (get tree :children) ([])
                 assoc tree :children $ map-indexed children $ fn (i child)
-                  if
-                    and (number? idx)
-                      = i $ decode-map-as idx Number
-                    update-node
-                      decode-map-as child $ Map Tag Dynamic
-                      rest path
-                      , f
-                    , child
+                  match (try-decode-map-as idx Number)
+                    (:ok n)
+                      if (= i n)
+                        update-node
+                          decode-map-as child $ Map Tag Dynamic
+                          rest path
+                          , f
+                        , child
+                    (:err _) child
           :examples $ []
           :schema $ quote $ Fn (Map Tag Dynamic) (List Dynamic)
             Fn (Map Tag Dynamic)
@@ -582,12 +595,7 @@
                     span
                       {} $ :style $ {} (:font-size 12)
                       <> $ if
-                        let
-                            x $ .unwrap-or (get store :connected?) false
-                          not $ or (nil? x)
-                            and (bool? x)
-                              = (decode-map-as x Bool) false
-                            = (type-of x) :unit
+                        model/legacy-truthy? $ .unwrap-or (get store :connected?) false
                         , |Connected |Local
                     span
                       {} $ :on-click $ h-new dispatch
@@ -604,12 +612,7 @@
                     render-tree dispatch tree ([]) path
                   render-inspector dispatch node
                 if
-                  let
-                      x $ .unwrap-or (get store :preview?) false
-                    not $ or (nil? x)
-                      and (bool? x)
-                        = (decode-map-as x Bool) false
-                      = (type-of x) :unit
+                  model/legacy-truthy? $ .unwrap-or (get store :preview?) false
                   render-preview dispatch tree
                   span $ {}
           :examples $ []
@@ -620,7 +623,10 @@
             :features :js-ffi
         'ensure-list $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn ensure-list (x)
-            if (list? x) x $ []
+            match
+              try-decode-map-as x $ List Dynamic
+              (:ok xs) xs
+              (:err _) ([])
           :examples $ []
           :schema $ quote $ Fn Dynamic
             -> $ List Dynamic
@@ -718,7 +724,9 @@
                       hint-fn $ Fn (Tuple String Dynamic) (-> respo.schema/ChildPair)
                       let[] (id raw-m) entry $ let
                           m $ decode-map-as raw-m $ Map Tag Dynamic
-                          selected? $ and (string? mid) (= id mid)
+                          selected? $ match (try-decode-map-as mid String)
+                            (:ok value) (= id value)
+                            (:err _) false
                         respo.core/keyed-element id $ div
                           {}
                             :style $ merge
