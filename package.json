@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@calcit/procs": "0.46.0",
+    "@calcit/procs": "0.51.0",
     "ws": "^8.23.0"
   },
   "devDependencies": {

@@ -13,7 +13,9 @@ The client works locally when the server is not running; run `yarn build` for th
 
 ## 使用者需要注意
 
-开发与构建使用正式 Calcit 和 `@calcit/procs` 0.46.0。标准库、WSS、WS-EDN 和 JS-FFI 分别使用正式版 0.2.60、0.2.48、0.3.4 和 0.2.26。前端和 WebSocket 服务须使用更新后的依赖重新构建；默认模块 ID 统一为字符串 `main`，修复初始模块读取时报键类型错误；协作消息仍使用原 Map 结构，服务器路径未改。`new-node` 的返回值使用递归 `NodeField` union 表达初始节点；直接给其返回 Map 写入其他类型的调用方应明确处理转换。列表按索引删除时继续保留原元素及越界处理，并在类型上保留元素类型。按钮事件工厂使用明确的 Respo 事件回调类型；视图回调按实际发出的 Tag、String 和数字路径使用具名 union，预览与检查器使用更窄的回调合同。PR 只运行检查和构建，前端 rsync 仅在主分支推送时执行。
+开发与构建使用正式 Calcit 和 `@calcit/procs` 0.51.0。标准库、WSS、WS-EDN 和 JS-FFI 分别使用正式版 0.2.63、0.2.49、0.3.8 和 0.2.27。前端和 WebSocket 服务须使用更新后的依赖重新构建；协作消息仍使用原 Map 结构，服务器路径未改。旧状态的真假值行为保留，节点路径和消息类型通过受检解码处理；异构状态和节点数据仍有动态类型边界。PR 只运行检查和构建，前端 rsync 仅在主分支推送时执行。
+
+默认模块 ID 使用字符串 `main`。`new-node` 的返回值使用递归 `NodeField` union 表达初始节点；直接给其返回 Map 写入其他类型的调用方应明确处理转换。列表按索引删除时保留原元素及越界处理，视图回调使用具名 union。
 
 ## Develop
 
