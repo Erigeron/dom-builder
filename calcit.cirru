@@ -530,7 +530,7 @@
         'on-close $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-close (sid event) (println |client-closed sid)
           :examples $ []
-          :schema $ quote $ Fn String Dynamic (-> Unit) (:features :io :js-ffi)
+          :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi)
         'on-data $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-data (sid data) (broadcast! sid data)
           :examples $ []
@@ -538,7 +538,7 @@
         'on-open $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-open (sid socket) (println |client-connected sid)
           :examples $ []
-          :schema $ quote $ Fn String Dynamic (-> Unit) (:features :io :js-ffi)
+          :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! () (println "|server reloaded")
           :examples $ []
