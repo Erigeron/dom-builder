@@ -17,7 +17,7 @@ jobs:
           node-version: 24
       - uses: calcit-lang/setup-calcit@v1.5.2
         with:
-          version: "0.51.0"
+          version: "0.52.0"
           tools: calcit,caps
       - name: Install dependencies
         run: |
