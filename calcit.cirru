@@ -560,11 +560,6 @@
           :code $ quote $ defunion ViewActionValue Tag String (List Number)
           :examples $ []
           :schema $ quote UnionDef
-        'append-index $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn append-index (path idx) (conj path idx)
-          :examples $ []
-          :schema $ quote $ Fn (List Dynamic) Number
-            -> $ List Dynamic
         'comp-app $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-app (dispatch store)
             let
