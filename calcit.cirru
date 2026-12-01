@@ -18,6 +18,7 @@
           :code $ quote $ def *store
             ref $ model/new-store
           :examples $ []
+          :schema $ quote $ Ref (Map Tag Dynamic)
         'connect! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn connect! ()
             ws-edn.client/ws-connect-typed! |ws://localhost:6001
