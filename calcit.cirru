@@ -18,7 +18,7 @@
           :code $ quote $ def *store
             ref $ model/new-store
           :examples $ []
-          :schema $ quote $ Ref (Map Tag Dynamic)
+          :schema $ quote $ Ref (Map Tag model/DataValue)
         'connect! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn connect! ()
             ws-edn.client/ws-connect-typed! |ws://localhost:6001
@@ -30,7 +30,7 @@
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             let
-                action $ decode-map-as op $ Map Tag Dynamic
+                action $ decode-map-as op $ Map Tag app.model/DataValue
                 next $ next-store @*store action
               reset! *store next
               ws-send! $ {} (:kind :store) (:data next)
@@ -59,47 +59,51 @@
                 if (= t :add) (model/store-add-child store)
                   if (= t :delete) (model/store-delete store)
                     if (= t :tag)
-                      model/store-set-tag store $ turn-tag $ .unwrap-or (get op :value) |div
+                      model/store-set-tag store $ to-tag $ model/data->str
+                        .unwrap-or (get op :value) |div
                       if (= t :prop)
                         model/store-set-prop store
-                          turn-tag $ str $ .unwrap-or (get op :key) |class
-                          str $ .unwrap-or (get op :value) |
+                          to-tag $ model/data->str $ .unwrap-or (get op :key) |class
+                          model/data->str $ .unwrap-or (get op :value) |
                         if (= t :style)
                           model/store-set-style store
-                            turn-tag $ str $ .unwrap-or (get op :key) |color
-                            str $ .unwrap-or (get op :value) |
+                            to-tag $ model/data->str $ .unwrap-or (get op :key) |color
+                            model/data->str $ .unwrap-or (get op :value) |
                           if (= t :new-module) (model/store-new-module store)
                             if (= t :select-module)
-                              model/store-select-module store $ str $ .unwrap-or (get op :module) |main
+                              model/store-select-module store $ model/data->str $ .unwrap-or (get op :module) |main
                               if (= t :preview)
                                 assoc store :preview? $ not $ model/legacy-truthy?
                                   .unwrap-or (get store :preview?) false
                                 , store
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (Map Tag Dynamic)
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag model/DataValue) (Map Tag model/DataValue)
+            -> $ Map Tag model/DataValue
         'on-respo-action $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-respo-action (action) &unit
           :examples $ []
           :schema $ quote $ Fn app.schema/Action (-> Unit)
         'on-server-data $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-server-data (data)
-            let
-                t $ .unwrap-or (get data :kind) |
-              if
-                match (try-decode-map-as t Tag)
-                  (:ok tag) (= tag :store)
-                  (:err _) false
-                do
-                  reset! *store $ decode-map-as
-                    .unwrap-or (get data :data) ({})
-                    Map Tag Dynamic
-                  swap! *store $ fn (store) (assoc store :connected? true)
-                  render-app!
-                , &unit
+            match
+              try-parse-cirru-edn-as (edn:format data) (Map Tag app.model/DataValue)
+              (:ok msg)
+                let
+                    t $ .unwrap-or (get msg :kind) |
+                  if
+                    match (try-decode-map-as t Tag)
+                      (:ok tag) (= tag :store)
+                      (:err _) false
+                    do
+                      reset! *store $ decode-map-as
+                        .unwrap-or (get msg :data) ({})
+                        Map Tag app.model/DataValue
+                      swap! *store $ fn (store) (assoc store :connected? true)
+                      render-app!
+                    , &unit
+              (:err _) &unit
           :examples $ []
-          :schema $ quote $ Fn Dynamic (-> Unit) (:features :io :js-ffi :state)
+          :schema $ quote $ Fn EdnValue (-> Unit) (:features :io :js-ffi :state)
         'on-ws-close $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-ws-close (event)
             swap! *store $ fn (store) (assoc store :connected? false)
@@ -140,6 +144,12 @@
             |./calcit.build-errors :default build-errors
     'app.model $ %{} 'FileEntry
       :defs $ {}
+        'DataValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion DataValue Bool Number String Tag (List app.model/DataValue) (Map app.model/MapKey app.model/DataValue)
+          :examples $ []
+        'MapKey $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion MapKey Tag String
+          :examples $ []
         'NodeField $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion NodeField Tag (Map Tag String)
             List $ Map Tag NodeField
@@ -152,9 +162,18 @@
                 ensure-list $ .unwrap-or (get node :children) ([])
                 , child
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (List Dynamic) (Map Tag Dynamic)
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue) (List DataValue) (Map Tag DataValue)
+            -> $ Map Tag DataValue
+        'data->str $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn data->str (v)
+            match v
+              (String s) s
+              (Tag t) (.to-string t)
+              (Number n) (str n)
+              (Bool b) (str b)
+              _ |
+          :examples $ []
+          :schema $ quote $ Fn DataValue (-> String)
         'delete-node $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn delete-node (tree path)
             if (empty? path) tree $ let
@@ -167,9 +186,8 @@
                   ensure-list $ .unwrap-or (get node :children) ([])
                   , idx
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (List Dynamic)
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue) (List DataValue)
+            -> $ Map Tag DataValue
           :tests $ []
             %{} 'TestEntry (:name |nested-delete-preserves-other-nodes)
               :code $ quote $ let
@@ -205,12 +223,12 @@
         'ensure-list $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn ensure-list (x)
             match
-              try-decode-map-as x $ List Dynamic
+              try-decode-map-as x $ List app.model/DataValue
               (:ok xs) xs
               (:err _) ([])
           :examples $ []
-          :schema $ quote $ Fn Dynamic
-            -> $ List Dynamic
+          :schema $ quote $ Fn DataValue
+            -> $ List DataValue
         'get-node $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn get-node (tree path)
             if (empty? path) tree $ let
@@ -218,16 +236,15 @@
                 idx $ decode-map-as raw-idx Number
                 children $ decode-map-as
                   .unwrap-or (get tree :children) ([])
-                  List Dynamic
+                  List app.model/DataValue
                 child $ .unwrap $ nth children idx
                 tail $ rest $ ensure-list path
               recur
-                decode-map-as child $ Map Tag Dynamic
+                decode-map-as child $ Map Tag app.model/DataValue
                 , tail
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) Dynamic
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue) (List DataValue)
+            -> $ Map Tag DataValue
           :tests $ [] $ %{} 'TestEntry (:name |traverses-child)
             :code $ quote $ do
               assert=
@@ -244,32 +261,35 @@
             :tags $ #{} :portable
         'legacy-truthy? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn legacy-truthy? (x)
-            not $ or (nil? x)
-              and (bool? x)
-                = (decode-map-as x Bool) false
-              = (type-of x) :unit
+            match x
+              (Bool b) b
+              _ true
           :examples $ []
-          :schema $ quote $ Fn Dynamic (-> Bool) (:open :reflect)
+          :schema $ quote $ Fn DataValue (-> Bool)
         'new-node $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn new-node ()
-            {} (:type :element) (:tag :div)
-              :props $ {}
-              :style $ {}
-              :children $ []
+            decode-map-as
+              {} (:type :element) (:tag :div)
+                :props $ {}
+                :style $ {}
+                :children $ []
+              Map Tag DataValue
           :examples $ []
           :schema $ quote $ Fn
-            -> $ Map Tag NodeField
+            -> $ Map Tag DataValue
         'new-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn new-store ()
-            {} (:modules {}) (:focus {}) (:preview? false) (:connected? false)
-              :modules $ {} $ |main
-                {} (:id |main) (:name |Main)
-                  :tree $ new-node
-              :focus $ {} (:module |main)
-                :path $ []
+            decode-map-as
+              {} (:preview? false) (:connected? false)
+                :modules $ {} $ |main
+                  {} (:id |main) (:name |Main)
+                    :tree $ new-node
+                :focus $ {} (:module |main)
+                  :path $ []
+              Map Tag DataValue
           :examples $ []
           :schema $ quote $ Fn
-            -> $ Map Tag Dynamic
+            -> $ Map Tag DataValue
         'remove-index $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn remove-index (xs idx)
             -> xs
@@ -300,44 +320,49 @@
           :code $ quote $ defn set-prop (tree path k v)
             update-node tree path $ fn (node)
               assoc node :props $ assoc
-                .unwrap-or (get node :props) ({})
+                decode-map-as
+                  .unwrap-or (get node :props) ({})
+                  Map Tag DataValue
                 , k v
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (List Dynamic) Tag String
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map Tag DataValue) (List DataValue) Tag String
+            -> $ Map Tag DataValue
         'set-style $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn set-style (tree path k v)
             update-node tree path $ fn (node)
               assoc node :style $ assoc
-                .unwrap-or (get node :style) ({})
+                decode-map-as
+                  .unwrap-or (get node :style) ({})
+                  Map Tag DataValue
                 , k v
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (List Dynamic) Tag String
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map Tag DataValue) (List DataValue) Tag String
+            -> $ Map Tag DataValue
         'set-tag $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn set-tag (tree path tag)
             update-node tree path $ fn (node) (assoc node :tag tag)
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (List Dynamic) Tag
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map Tag DataValue) (List DataValue) Tag
+            -> $ Map Tag DataValue
         'store-add-child $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-add-child (store)
             let
                 path $ ensure-list $ .unwrap-or
                   get
-                    .unwrap-or (get store :focus) ({})
+                    decode-map-as
+                      .unwrap-or (get store :focus) ({})
+                      Map Tag DataValue
                     , :path
                   []
                 tree $ decode-map-as
                   .unwrap-or
                     get (store-module store) :tree
                     {}
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
               store-with-tree store $ append-child tree path $ new-node
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic)
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue)
+            -> $ Map Tag DataValue
           :tests $ [] $ %{} 'TestEntry (:name |initial-module-accepts-edit)
             :code $ quote $ let
                 next $ store-add-child $ new-store
@@ -354,133 +379,148 @@
             let
                 path $ ensure-list $ .unwrap-or
                   get
-                    .unwrap-or (get store :focus) ({})
+                    decode-map-as
+                      .unwrap-or (get store :focus) ({})
+                      Map Tag DataValue
                     , :path
                   []
                 tree $ decode-map-as
                   .unwrap-or
                     get (store-module store) :tree
                     {}
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
               store-with-tree store $ delete-node tree path
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic)
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue)
+            -> $ Map Tag DataValue
         'store-module $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-module (store)
             let
                 modules $ decode-map-as
                   .unwrap-or (get store :modules) ({})
-                  Map String Dynamic
-                focus $ .unwrap-or (get store :focus) ({})
-                mid $ str $ .unwrap-or (get focus :module) |main
+                  Map String app.model/DataValue
+                focus $ decode-map-as
+                  .unwrap-or (get store :focus) ({})
+                  Map Tag app.model/DataValue
+                mid $ data->str $ .unwrap-or (get focus :module) |main
               decode-map-as
                 .unwrap $ get modules mid
-                Map Tag Dynamic
+                Map Tag app.model/DataValue
           :examples $ []
-          :schema $ quote $ Fn (Map Tag V)
-            -> $ Map Tag Dynamic
-            :generics V
+          :schema $ quote $ Fn (Map Tag DataValue)
+            -> $ Map Tag DataValue
         'store-new-module $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-new-module (store)
             let
                 modules $ decode-map-as
                   .unwrap-or (get store :modules) ({})
-                  Map String Dynamic
+                  Map String DataValue
                 mid $ str |m $ count modules
-                next $ assoc store :modules $ assoc modules mid
+                mod-val $ decode-map-as
                   {} (:id mid) (:name mid)
                     :tree $ new-node
-              assoc next :focus $ {} (:module mid)
-                :path $ []
+                  Map Tag DataValue
+                next $ assoc store :modules $ assoc modules mid mod-val
+              assoc next :focus $ decode-map-as
+                {} (:module mid)
+                  :path $ []
+                Map Tag DataValue
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic)
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map Tag DataValue)
+            -> $ Map Tag DataValue
         'store-select $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-select (store path)
             assoc store :focus $ assoc
-              .unwrap-or (get store :focus) ({})
+              decode-map-as
+                .unwrap-or (get store :focus) ({})
+                Map Tag DataValue
               , :path path
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (List Dynamic)
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map Tag DataValue) (List DataValue)
+            -> $ Map Tag DataValue
         'store-select-module $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-select-module (store mid)
-            assoc store :focus $ {} (:module mid)
-              :path $ []
+            assoc store :focus $ decode-map-as
+              {} (:module mid)
+                :path $ []
+              Map Tag DataValue
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) String
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map Tag DataValue) String
+            -> $ Map Tag DataValue
         'store-set-prop $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-set-prop (store k v)
             let
                 path $ ensure-list $ .unwrap-or
                   get
-                    .unwrap-or (get store :focus) ({})
+                    decode-map-as
+                      .unwrap-or (get store :focus) ({})
+                      Map Tag DataValue
                     , :path
                   []
                 tree $ decode-map-as
                   .unwrap-or
                     get (store-module store) :tree
                     {}
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
               store-with-tree store $ set-prop tree path k v
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) Tag String
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue) Tag String
+            -> $ Map Tag DataValue
         'store-set-style $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-set-style (store k v)
             let
                 path $ ensure-list $ .unwrap-or
                   get
-                    .unwrap-or (get store :focus) ({})
+                    decode-map-as
+                      .unwrap-or (get store :focus) ({})
+                      Map Tag DataValue
                     , :path
                   []
                 tree $ decode-map-as
                   .unwrap-or
                     get (store-module store) :tree
                     {}
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
               store-with-tree store $ set-style tree path k v
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) Tag String
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue) Tag String
+            -> $ Map Tag DataValue
         'store-set-tag $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-set-tag (store tag)
             let
                 path $ ensure-list $ .unwrap-or
                   get
-                    .unwrap-or (get store :focus) ({})
+                    decode-map-as
+                      .unwrap-or (get store :focus) ({})
+                      Map Tag DataValue
                     , :path
                   []
                 tree $ decode-map-as
                   .unwrap-or
                     get (store-module store) :tree
                     {}
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
               store-with-tree store $ set-tag tree path tag
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) Tag
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue) Tag
+            -> $ Map Tag DataValue
         'store-with-tree $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn store-with-tree (store tree)
             let
                 modules $ decode-map-as
                   .unwrap-or (get store :modules) ({})
-                  Map String Dynamic
-                focus $ .unwrap-or (get store :focus) ({})
-                mid $ str $ .unwrap-or (get focus :module) |main
+                  Map String app.model/DataValue
+                focus $ decode-map-as
+                  .unwrap-or (get store :focus) ({})
+                  Map Tag app.model/DataValue
+                mid $ data->str $ .unwrap-or (get focus :module) |main
                 module $ decode-map-as
                   .unwrap $ get modules mid
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
               assoc store :modules $ assoc modules mid $ assoc module :tree tree
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (Map Tag Dynamic)
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map Tag DataValue) (Map Tag DataValue)
+            -> $ Map Tag DataValue
         'update-node $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn update-node (tree path f)
             if (empty? path) (f tree)
@@ -492,17 +532,16 @@
                     (:ok n)
                       if (= i n)
                         update-node
-                          decode-map-as child $ Map Tag Dynamic
+                          decode-map-as child $ Map Tag app.model/DataValue
                           rest path
                           , f
                         , child
                     (:err _) child
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (List Dynamic)
-            Fn (Map Tag Dynamic)
-              -> $ Map Tag Dynamic
-            -> $ Map Tag Dynamic
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag DataValue) (List DataValue)
+            Fn (Map Tag DataValue)
+              -> $ Map Tag DataValue
+            -> $ Map Tag DataValue
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.model
     'app.schema $ %{} 'FileEntry
@@ -521,7 +560,7 @@
               if (not= sid sender) (wss-send! sid data) &unit
             , &unit
           :examples $ []
-          :schema $ quote $ Fn String Dynamic (-> Unit) (:features :js-ffi :state)
+          :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! () (println "|DOM Builder server at 6001")
             wss-serve! 6001 $ {} (:on-open on-open) (:on-close on-close) (:on-data on-data)
@@ -531,15 +570,15 @@
         'on-close $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-close (sid event) (println |client-closed sid)
           :examples $ []
-          :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi)
+          :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi :state)
         'on-data $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-data (sid data) (broadcast! sid data)
           :examples $ []
-          :schema $ quote $ Fn String Dynamic (-> Unit) (:features :js-ffi :state)
+          :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi :state)
         'on-open $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-open (sid socket) (println |client-connected sid)
           :examples $ []
-          :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi)
+          :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! () (println "|server reloaded")
           :examples $ []
@@ -566,16 +605,18 @@
             let
                 modules $ decode-map-as
                   .unwrap-or (get store :modules) ({})
-                  Map String Dynamic
-                focus $ .unwrap-or (get store :focus) ({})
-                mid $ str $ .unwrap-or (get focus :module) |main
+                  Map String app.model/DataValue
+                focus $ decode-map-as
+                  .unwrap-or (get store :focus) ({})
+                  Map Tag app.model/DataValue
+                mid $ model/data->str $ .unwrap-or (get focus :module) |main
                 path $ ensure-list $ .unwrap-or (get focus :path) ([])
                 module $ decode-map-as
                   .unwrap $ get modules mid
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
                 tree $ decode-map-as
                   .unwrap-or (get module :tree) ({})
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
                 node $ model/get-node tree path
               div
                 {} $ :style $ merge ui/global ui/fullscreen
@@ -614,18 +655,18 @@
           :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag ViewActionValue) (-> Unit)
-            Map Tag Dynamic
+            Map Tag model/DataValue
             -> respo.schema/Component
             :features :js-ffi
         'ensure-list $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn ensure-list (x)
             match
-              try-decode-map-as x $ List Dynamic
+              try-decode-map-as x $ List app.model/DataValue
               (:ok xs) xs
               (:err _) ([])
           :examples $ []
-          :schema $ quote $ Fn Dynamic
-            -> $ List Dynamic
+          :schema $ quote $ Fn model/DataValue
+            -> $ List model/DataValue
         'h-add $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn h-add (dispatch)
             fn (e d!)
@@ -675,6 +716,10 @@
                 <> label
               input $ {} $ :on-input
                 fn (e d!)
+                  hint-fn $ Fn respo.schema/RespoEvent
+                    Fn app.schema/Action (-> Unit) (:features :io :state)
+                    -> Unit
+                    :features :io :state
                   dispatch $ {} (:type kind) (:key k)
                     :value $ event-value e
           :examples $ []
@@ -688,7 +733,7 @@
               div
                 {} $ :style $ {} (:padding 12) (:width 260) (:border-left "|1px solid #eee") (:overflow :auto)
                 <> |Inspector
-                render-input dispatch |Tag :tag (str tag) :tag
+                render-input dispatch |Tag :tag (model/data->str tag) :tag
                 div
                   {} $ :style $ {} (:display :flex) (:gap 8) (:margin-top 12)
                   span
@@ -700,15 +745,17 @@
           :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag InputActionValue) (-> Unit)
-            Map Tag Dynamic
+            Map Tag model/DataValue
             -> respo.schema/Element
         'render-modules $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-modules (dispatch store)
             let
                 modules $ decode-map-as
                   .unwrap-or (get store :modules) ({})
-                  Map String Dynamic
-                focus $ .unwrap-or (get store :focus) ({})
+                  Map String app.model/DataValue
+                focus $ decode-map-as
+                  .unwrap-or (get store :focus) ({})
+                  Map Tag app.model/DataValue
                 mid $ .unwrap-or (get focus :module) |main
               div
                 {} $ :style $ {} (:padding 12) (:width 180) (:border-right "|1px solid #eee") (:overflow :auto)
@@ -717,9 +764,9 @@
                   {} $ :style $ {}
                   map (.to-list modules)
                     fn (entry)
-                      hint-fn $ Fn (Tuple String Dynamic) (-> respo.schema/ChildPair)
+                      hint-fn $ Fn (Tuple String model/DataValue) (-> respo.schema/ChildPair)
                       let[] (id raw-m) entry $ let
-                          m $ decode-map-as raw-m $ Map Tag Dynamic
+                          m $ decode-map-as raw-m $ Map Tag app.model/DataValue
                           selected? $ match (try-decode-map-as mid String)
                             (:ok value) (= id value)
                             (:err _) false
@@ -731,32 +778,35 @@
                                 {} $ :background-color "|hsl(220,80%,92%)"
                                 {}
                             :on-click $ fn (e d!)
+                              hint-fn $ Fn respo.schema/RespoEvent
+                                Fn app.schema/Action (-> Unit) (:features :io :state)
+                                -> Unit
+                                :features :io :state
                               dispatch $ {} (:type :select-module) (:module id)
-                          <> $ str $ .unwrap-or (get m :name) id
+                          <> $ model/data->str $ .unwrap-or (get m :name) id
           :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag InputActionValue) (-> Unit)
-            Map Tag V
+            Map Tag model/DataValue
             -> respo.schema/Element
-            :generics V
         'render-node $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-node (node)
             let
-                tag $ turn-tag $ str
+                tag $ to-tag $ model/data->str
                   .unwrap-or (get node :tag) |div
                 props $ decode-map-as
                   .unwrap-or (get node :props) ({})
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
                 style $ decode-map-as
                   .unwrap-or (get node :style) ({})
-                  Map Tag Dynamic
+                  Map Tag app.model/DataValue
                 children $ ensure-list $ .unwrap-or (get node :children) ([])
               create-list-element tag
                 merge props $ {} $ :style style
                 map-indexed children $ fn (i child)
-                  [] i $ render-node $ decode-map-as child (Map Tag Dynamic)
+                  [] i $ render-node $ decode-map-as child (Map Tag app.model/DataValue)
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (-> respo.schema/Element) (:features :js-ffi)
+          :schema $ quote $ Fn (Map Tag model/DataValue) (-> respo.schema/Element) (:features :js-ffi)
         'render-preview $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-preview (dispatch node)
             div
@@ -772,7 +822,7 @@
           :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag Tag) (-> Unit)
-            Map Tag Dynamic
+            Map Tag model/DataValue
             -> respo.schema/Element
         'render-tree $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-tree (dispatch node path focus-path)
@@ -782,7 +832,7 @@
               div
                 {} $ :on-click $ fn (e d!)
                   dispatch $ {} (:type :select) (:path path)
-                <> $ str tag
+                <> $ model/data->str tag
                 if (empty? children)
                   span $ {}
                   div
@@ -791,15 +841,15 @@
                       {} $ :style $ {}
                       map-indexed children $ fn (idx child)
                         respo.core/keyed-element idx $ render-tree dispatch
-                          decode-map-as child $ Map Tag Dynamic
+                          decode-map-as child $ Map Tag app.model/DataValue
                           conj path idx
                           , focus-path
           :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag TreeActionValue) (-> Unit)
-            Map Tag Dynamic
+            Map Tag model/DataValue
             List Number
-            List Dynamic
+            List model/DataValue
             -> respo.schema/Element
             :features :js-ffi
       :ns $ %{} 'NsEntry (:doc |)
