@@ -307,8 +307,11 @@
                 remove-index ([] |a |b |c) 1
               assert= ([] 1 3)
                 remove-index ([] 1 2 3) 1
-              assert= ([] nil |b)
-                remove-index ([] nil |b) 5
+              assert=
+                [] None $ Some |b
+                remove-index
+                  [] None $ Some |b
+                  , 5
               assert= ([] 1 2)
                 remove-index ([] 1 2) -1
               assert= ([] 1 2)
@@ -716,7 +719,7 @@
                 <> label
               input $ {} $ :on-input
                 fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn app.schema/Action (-> Unit) (:features :io :state)
                     -> Unit
                     :features :io :state
@@ -764,7 +767,6 @@
                   {} $ :style $ {}
                   map (.to-list modules)
                     fn (entry)
-                      hint-fn $ Fn (Tuple String model/DataValue) (-> respo.schema/ChildPair)
                       let[] (id raw-m) entry $ let
                           m $ decode-map-as raw-m $ Map Tag app.model/DataValue
                           selected? $ match (try-decode-map-as mid String)
@@ -778,7 +780,7 @@
                                 {} $ :background-color "|hsl(220,80%,92%)"
                                 {}
                             :on-click $ fn (e d!)
-                              hint-fn $ Fn respo.schema/RespoEvent
+                              fn-type $ Fn respo.schema/RespoEvent
                                 Fn app.schema/Action (-> Unit) (:features :io :state)
                                 -> Unit
                                 :features :io :state
