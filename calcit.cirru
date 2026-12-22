@@ -3,31 +3,26 @@
   :about "|Machine-generated snapshot. Do not edit directly — changes will be overwritten. Use `calcit query` to inspect and `calcit edit`/`calcit tree` to modify. Run `calcit docs agents --contract` before mutations; use `--full` for first orientation or changed contract digest. Manual edits must follow format and schema conventions, then run `calcit edit format`."
   :package |app
   :entries $ {}
-    :default $ {} (:description |) (:init-fn 'app.main/main!) (:mode :js) (:reload-fn 'app.main/reload!) (:target :browser)
-      :feature-policy $ {}
+    :default $ {} (:init-fn 'app.main/main!) (:mode :js) (:reload-fn 'app.main/reload!) (:target :browser)
       :modules $ [] |respo.calcit/ |respo-ui.calcit/ |ws-edn.calcit/ |calcit-wss/ |calcit.std/
       :type-slots $ {} $ :dispatch-op 'app.schema/Action
-    :server $ {} (:description |) (:init-fn 'app.server/main!) (:mode :js) (:reload-fn 'app.server/reload!) (:target :node)
-      :feature-policy $ {}
+    :server $ {} (:init-fn 'app.server/main!) (:mode :js) (:reload-fn 'app.server/reload!) (:target :node)
       :modules $ [] |ws-edn.calcit/ |calcit-wss/ |calcit.std/ |js-ffi/
-      :type-slots $ {}
   :files $ {}
     'app.main $ %{} 'FileEntry
       :defs $ {}
-        '*store $ %{} 'CodeEntry (:doc |)
+        '*store $ %{} 'CodeEntry
           :code $ quote $ def *store
             ref $ model/new-store
-          :examples $ []
           :schema $ quote $ Ref (Map Tag model/DataValue)
-        'connect! $ %{} 'CodeEntry (:doc |)
+        'connect! $ %{} 'CodeEntry
           :code $ quote $ defn connect! ()
             ws-edn.client/ws-connect-typed! |ws://localhost:6001
               ws-edn.client/ClientConfig :retry-base-ms None :retry-max-ms None :retry-jitter None :heartbeat-timeout-ms None :class-mapper $ {}
               ws-edn.client/ClientCallbacks :on-open (Some on-ws-open) :on-close (Some on-ws-close) :on-error None :on-data $ Some on-server-data
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'dispatch! $ %{} 'CodeEntry (:doc |)
+        'dispatch! $ %{} 'CodeEntry
           :code $ quote $ defn dispatch! (op)
             let
                 action $ decode-map-as op $ Map Tag app.model/DataValue
@@ -35,17 +30,14 @@
               reset! *store next
               ws-send! $ {} (:kind :store) (:data next)
               render-app!
-          :examples $ []
           :schema $ quote $ Fn (Map Tag view/ViewActionValue) (-> Unit) (:features :io :js-ffi :state)
-        'main! $ %{} 'CodeEntry (:doc |)
+        'main! $ %{} 'CodeEntry
           :code $ quote $ defn main! () (connect!) (render-app!) &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'mount-target $ %{} 'CodeEntry (:doc |)
+        'mount-target $ %{} 'CodeEntry
           :code $ quote $ def mount-target (query-selector |.app)
-          :examples $ []
           :schema $ quote $ Option js-ffi.browser/DomElementHost
-        'next-store $ %{} 'CodeEntry (:doc |)
+        'next-store $ %{} 'CodeEntry
           :code $ quote $ defn next-store (store op)
             let
                 t $ match
@@ -76,14 +68,12 @@
                                 assoc store :preview? $ not $ model/legacy-truthy?
                                   .unwrap-or (get store :preview?) false
                                 , store
-          :examples $ []
           :schema $ quote $ Fn (Map Tag model/DataValue) (Map Tag model/DataValue)
             -> $ Map Tag model/DataValue
-        'on-respo-action $ %{} 'CodeEntry (:doc |)
+        'on-respo-action $ %{} 'CodeEntry
           :code $ quote $ defn on-respo-action (action) &unit
-          :examples $ []
           :schema $ quote $ Fn app.schema/Action (-> Unit)
-        'on-server-data $ %{} 'CodeEntry (:doc |)
+        'on-server-data $ %{} 'CodeEntry
           :code $ quote $ defn on-server-data (data)
             match
               try-parse-cirru-edn-as (edn:format data) (Map Tag app.model/DataValue)
@@ -102,27 +92,23 @@
                       render-app!
                     , &unit
               (:err _) &unit
-          :examples $ []
           :schema $ quote $ Fn EdnValue (-> Unit) (:features :io :js-ffi :state)
-        'on-ws-close $ %{} 'CodeEntry (:doc |)
+        'on-ws-close $ %{} 'CodeEntry
           :code $ quote $ defn on-ws-close (event)
             swap! *store $ fn (store) (assoc store :connected? false)
             render-app!
-          :examples $ []
           :schema $ quote $ Fn js-ffi.browser/EventHost (-> Unit) (:features :io :js-ffi :state)
-        'on-ws-open $ %{} 'CodeEntry (:doc |)
+        'on-ws-open $ %{} 'CodeEntry
           :code $ quote $ defn on-ws-open (event)
             swap! *store $ fn (store) (assoc store :connected? true)
             render-app!
-          :examples $ []
           :schema $ quote $ Fn js-ffi.browser/EventHost (-> Unit) (:features :io :js-ffi :state)
-        'reload! $ %{} 'CodeEntry (:doc |)
+        'reload! $ %{} 'CodeEntry
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors) (render-app!) (println build-errors)
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'render-app! $ %{} 'CodeEntry (:doc |)
+        'render-app! $ %{} 'CodeEntry
           :code $ quote $ defn render-app! ()
             render-with!
               narrow-element $ .unwrap mount-target
@@ -130,43 +116,37 @@
                 fn (op) (dispatch! op)
                 , @*store
               , on-respo-action
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.main
-          :require
-            respo.core :refer $ render-with!
-            respo.ffi.browser :refer $ narrow-element
-            js-ffi.browser :refer $ query-selector
-            app.model :as model
-            app.view :as view
-            ws-edn.client :refer $ ws-connect! ws-send!
-            |./calcit.build-errors :default build-errors
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.main $ :require
+          respo.core :refer $ render-with!
+          respo.ffi.browser :refer $ narrow-element
+          js-ffi.browser :refer $ query-selector
+          app.model :as model
+          app.view :as view
+          ws-edn.client :refer $ ws-connect! ws-send!
+          |./calcit.build-errors :default build-errors
     'app.model $ %{} 'FileEntry
       :defs $ {}
-        'DataValue $ %{} 'CodeEntry (:doc |)
+        'DataValue $ %{} 'CodeEntry
           :code $ quote $ defunion DataValue Bool Number String Tag (List app.model/DataValue) (Map app.model/MapKey app.model/DataValue)
-          :examples $ []
           :schema $ quote UnionDef
-        'MapKey $ %{} 'CodeEntry (:doc |)
+        'MapKey $ %{} 'CodeEntry
           :code $ quote $ defunion MapKey Tag String
-          :examples $ []
           :schema $ quote UnionDef
-        'NodeField $ %{} 'CodeEntry (:doc |)
+        'NodeField $ %{} 'CodeEntry
           :code $ quote $ defunion NodeField Tag (Map Tag String)
             List $ Map Tag NodeField
-          :examples $ []
           :schema $ quote UnionDef
-        'append-child $ %{} 'CodeEntry (:doc |)
+        'append-child $ %{} 'CodeEntry
           :code $ quote $ defn append-child (tree path child)
             update-node tree path $ fn (node)
               assoc node :children $ conj
                 ensure-list $ .unwrap-or (get node :children) ([])
                 , child
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (List DataValue) (Map Tag DataValue)
             -> $ Map Tag DataValue
-        'data->str $ %{} 'CodeEntry (:doc |)
+        'data->str $ %{} 'CodeEntry
           :code $ quote $ defn data->str (v)
             match v
               (String s) s
@@ -174,9 +154,8 @@
               (Number n) (str n)
               (Bool b) (str b)
               _ |
-          :examples $ []
           :schema $ quote $ Fn DataValue (-> String)
-        'delete-node $ %{} 'CodeEntry (:doc |)
+        'delete-node $ %{} 'CodeEntry
           :code $ quote $ defn delete-node (tree path)
             if (empty? path) tree $ let
                 parent-path $ slice path 0 $ Some
@@ -187,7 +166,6 @@
                 assoc node :children $ remove-index
                   ensure-list $ .unwrap-or (get node :children) ([])
                   , idx
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (List DataValue)
             -> $ Map Tag DataValue
           :tests $ []
@@ -222,16 +200,15 @@
                     , false
                   fn (err) true
               :tags $ #{} :portable
-        'ensure-list $ %{} 'CodeEntry (:doc |)
+        'ensure-list $ %{} 'CodeEntry
           :code $ quote $ defn ensure-list (x)
             match
               try-decode-map-as x $ List app.model/DataValue
               (:ok xs) xs
               (:err _) ([])
-          :examples $ []
           :schema $ quote $ Fn DataValue
             -> $ List DataValue
-        'get-node $ %{} 'CodeEntry (:doc |)
+        'get-node $ %{} 'CodeEntry
           :code $ quote $ defn get-node (tree path)
             if (empty? path) tree $ let
                 raw-idx $ .unwrap $ first path
@@ -244,7 +221,6 @@
               recur
                 decode-map-as child $ Map Tag app.model/DataValue
                 , tail
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (List DataValue)
             -> $ Map Tag DataValue
           :tests $ [] $ %{} 'TestEntry (:name |traverses-child)
@@ -261,14 +237,13 @@
                   {} $ :tag :root
                   []
             :tags $ #{} :portable
-        'legacy-truthy? $ %{} 'CodeEntry (:doc |)
+        'legacy-truthy? $ %{} 'CodeEntry
           :code $ quote $ defn legacy-truthy? (x)
             match x
               (Bool b) b
               _ true
-          :examples $ []
           :schema $ quote $ Fn DataValue (-> Bool)
-        'new-node $ %{} 'CodeEntry (:doc |)
+        'new-node $ %{} 'CodeEntry
           :code $ quote $ defn new-node ()
             decode-map-as
               {} (:type :element) (:tag :div)
@@ -276,10 +251,9 @@
                 :style $ {}
                 :children $ []
               Map Tag DataValue
-          :examples $ []
           :schema $ quote $ Fn
             -> $ Map Tag DataValue
-        'new-store $ %{} 'CodeEntry (:doc |)
+        'new-store $ %{} 'CodeEntry
           :code $ quote $ defn new-store ()
             decode-map-as
               {} (:preview? false) (:connected? false)
@@ -289,17 +263,15 @@
                 :focus $ {} (:module |main)
                   :path $ []
               Map Tag DataValue
-          :examples $ []
           :schema $ quote $ Fn
             -> $ Map Tag DataValue
-        'remove-index $ %{} 'CodeEntry (:doc |)
+        'remove-index $ %{} 'CodeEntry
           :code $ quote $ defn remove-index (xs idx)
             -> xs
               map-indexed $ fn (i x)
                 if (= i idx) None $ Some x
               .filter $ fn (item) (.some? item)
               .map $ fn (item) (.unwrap item)
-          :examples $ []
           :schema $ quote $ Fn (List T) Number
             -> $ List T
             :generics T
@@ -321,7 +293,7 @@
               assert= ([])
                 remove-index ([]) 0
             :tags $ #{} :portable
-        'set-prop $ %{} 'CodeEntry (:doc |)
+        'set-prop $ %{} 'CodeEntry
           :code $ quote $ defn set-prop (tree path k v)
             update-node tree path $ fn (node)
               assoc node :props $ assoc
@@ -329,10 +301,9 @@
                   .unwrap-or (get node :props) ({})
                   Map Tag DataValue
                 , k v
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (List DataValue) Tag String
             -> $ Map Tag DataValue
-        'set-style $ %{} 'CodeEntry (:doc |)
+        'set-style $ %{} 'CodeEntry
           :code $ quote $ defn set-style (tree path k v)
             update-node tree path $ fn (node)
               assoc node :style $ assoc
@@ -340,16 +311,14 @@
                   .unwrap-or (get node :style) ({})
                   Map Tag DataValue
                 , k v
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (List DataValue) Tag String
             -> $ Map Tag DataValue
-        'set-tag $ %{} 'CodeEntry (:doc |)
+        'set-tag $ %{} 'CodeEntry
           :code $ quote $ defn set-tag (tree path tag)
             update-node tree path $ fn (node) (assoc node :tag tag)
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (List DataValue) Tag
             -> $ Map Tag DataValue
-        'store-add-child $ %{} 'CodeEntry (:doc |)
+        'store-add-child $ %{} 'CodeEntry
           :code $ quote $ defn store-add-child (store)
             let
                 path $ ensure-list $ .unwrap-or
@@ -365,7 +334,6 @@
                     {}
                   Map Tag app.model/DataValue
               store-with-tree store $ append-child tree path $ new-node
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue)
             -> $ Map Tag DataValue
           :tests $ [] $ %{} 'TestEntry (:name |initial-module-accepts-edit)
@@ -379,7 +347,7 @@
                   .unwrap $ get tree :children
                   List Dynamic
               assert= 1 $ count children
-        'store-delete $ %{} 'CodeEntry (:doc |)
+        'store-delete $ %{} 'CodeEntry
           :code $ quote $ defn store-delete (store)
             let
                 path $ ensure-list $ .unwrap-or
@@ -395,10 +363,9 @@
                     {}
                   Map Tag app.model/DataValue
               store-with-tree store $ delete-node tree path
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue)
             -> $ Map Tag DataValue
-        'store-module $ %{} 'CodeEntry (:doc |)
+        'store-module $ %{} 'CodeEntry
           :code $ quote $ defn store-module (store)
             let
                 modules $ decode-map-as
@@ -411,10 +378,9 @@
               decode-map-as
                 .unwrap $ get modules mid
                 Map Tag app.model/DataValue
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue)
             -> $ Map Tag DataValue
-        'store-new-module $ %{} 'CodeEntry (:doc |)
+        'store-new-module $ %{} 'CodeEntry
           :code $ quote $ defn store-new-module (store)
             let
                 modules $ decode-map-as
@@ -430,29 +396,26 @@
                 {} (:module mid)
                   :path $ []
                 Map Tag DataValue
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue)
             -> $ Map Tag DataValue
-        'store-select $ %{} 'CodeEntry (:doc |)
+        'store-select $ %{} 'CodeEntry
           :code $ quote $ defn store-select (store path)
             assoc store :focus $ assoc
               decode-map-as
                 .unwrap-or (get store :focus) ({})
                 Map Tag DataValue
               , :path path
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (List DataValue)
             -> $ Map Tag DataValue
-        'store-select-module $ %{} 'CodeEntry (:doc |)
+        'store-select-module $ %{} 'CodeEntry
           :code $ quote $ defn store-select-module (store mid)
             assoc store :focus $ decode-map-as
               {} (:module mid)
                 :path $ []
               Map Tag DataValue
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) String
             -> $ Map Tag DataValue
-        'store-set-prop $ %{} 'CodeEntry (:doc |)
+        'store-set-prop $ %{} 'CodeEntry
           :code $ quote $ defn store-set-prop (store k v)
             let
                 path $ ensure-list $ .unwrap-or
@@ -468,10 +431,9 @@
                     {}
                   Map Tag app.model/DataValue
               store-with-tree store $ set-prop tree path k v
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) Tag String
             -> $ Map Tag DataValue
-        'store-set-style $ %{} 'CodeEntry (:doc |)
+        'store-set-style $ %{} 'CodeEntry
           :code $ quote $ defn store-set-style (store k v)
             let
                 path $ ensure-list $ .unwrap-or
@@ -487,10 +449,9 @@
                     {}
                   Map Tag app.model/DataValue
               store-with-tree store $ set-style tree path k v
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) Tag String
             -> $ Map Tag DataValue
-        'store-set-tag $ %{} 'CodeEntry (:doc |)
+        'store-set-tag $ %{} 'CodeEntry
           :code $ quote $ defn store-set-tag (store tag)
             let
                 path $ ensure-list $ .unwrap-or
@@ -506,10 +467,9 @@
                     {}
                   Map Tag app.model/DataValue
               store-with-tree store $ set-tag tree path tag
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) Tag
             -> $ Map Tag DataValue
-        'store-with-tree $ %{} 'CodeEntry (:doc |)
+        'store-with-tree $ %{} 'CodeEntry
           :code $ quote $ defn store-with-tree (store tree)
             let
                 modules $ decode-map-as
@@ -523,10 +483,9 @@
                   .unwrap $ get modules mid
                   Map Tag app.model/DataValue
               assoc store :modules $ assoc modules mid $ assoc module :tree tree
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (Map Tag DataValue)
             -> $ Map Tag DataValue
-        'update-node $ %{} 'CodeEntry (:doc |)
+        'update-node $ %{} 'CodeEntry
           :code $ quote $ defn update-node (tree path f)
             if (empty? path) (f tree)
               let
@@ -542,70 +501,59 @@
                           , f
                         , child
                     (:err _) child
-          :examples $ []
           :schema $ quote $ Fn (Map Tag DataValue) (List DataValue)
             Fn (Map Tag DataValue)
               -> $ Map Tag DataValue
             -> $ Map Tag DataValue
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.model
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.model
     'app.schema $ %{} 'FileEntry
       :defs $ {} $ 'Action
-        %{} 'CodeEntry (:doc |)
+        %{} 'CodeEntry
           :code $ quote $ defenum Action (:noop)
-          :examples $ []
           :schema $ quote EnumDef
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.schema
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.schema
     'app.server $ %{} 'FileEntry
       :defs $ {}
-        'broadcast! $ %{} 'CodeEntry (:doc |)
+        'broadcast! $ %{} 'CodeEntry
           :code $ quote $ defn broadcast! (sender data)
             wss-each! $ fn (sid socket)
               if (not= sid sender) (wss-send! sid data) &unit
             , &unit
-          :examples $ []
           :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :js-ffi :state)
-        'main! $ %{} 'CodeEntry (:doc |)
+        'main! $ %{} 'CodeEntry
           :code $ quote $ defn main! () (println "|DOM Builder server at 6001")
             wss-serve! 6001 $ {} (:on-open on-open) (:on-close on-close) (:on-data on-data)
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'on-close $ %{} 'CodeEntry (:doc |)
+        'on-close $ %{} 'CodeEntry
           :code $ quote $ defn on-close (sid event) (println |client-closed sid)
-          :examples $ []
           :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi :state)
-        'on-data $ %{} 'CodeEntry (:doc |)
+        'on-data $ %{} 'CodeEntry
           :code $ quote $ defn on-data (sid data) (broadcast! sid data)
-          :examples $ []
           :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi :state)
-        'on-open $ %{} 'CodeEntry (:doc |)
+        'on-open $ %{} 'CodeEntry
           :code $ quote $ defn on-open (sid socket) (println |client-connected sid)
-          :examples $ []
           :schema $ quote $ Fn String T (-> Unit) (:generics T) (:features :io :js-ffi :state)
-        'reload! $ %{} 'CodeEntry (:doc |)
+        'reload! $ %{} 'CodeEntry
           :code $ quote $ defn reload! () (println "|server reloaded")
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.server
-          :require $ ws-edn.server :refer $ wss-serve! wss-send! wss-each!
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.server $ :require
+          ws-edn.server :refer $ wss-serve! wss-send! wss-each!
     'app.view $ %{} 'FileEntry
       :defs $ {}
-        'InputActionValue $ %{} 'CodeEntry (:doc |)
+        'InputActionValue $ %{} 'CodeEntry
           :code $ quote $ defunion InputActionValue Tag String
-          :examples $ []
           :schema $ quote UnionDef
-        'TreeActionValue $ %{} 'CodeEntry (:doc |)
+        'TreeActionValue $ %{} 'CodeEntry
           :code $ quote $ defunion TreeActionValue Tag (List Number)
-          :examples $ []
           :schema $ quote UnionDef
-        'ViewActionValue $ %{} 'CodeEntry (:doc |)
+        'ViewActionValue $ %{} 'CodeEntry
           :code $ quote $ defunion ViewActionValue Tag String (List Number)
-          :examples $ []
           :schema $ quote UnionDef
-        'comp-app $ %{} 'CodeEntry (:doc |)
+        'comp-app $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-app (dispatch store)
             let
                 modules $ decode-map-as
@@ -657,62 +605,56 @@
                   model/legacy-truthy? $ .unwrap-or (get store :preview?) false
                   render-preview dispatch tree
                   span $ {}
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag ViewActionValue) (-> Unit)
             Map Tag model/DataValue
             -> respo.schema/Component
             :features :js-ffi
-        'ensure-list $ %{} 'CodeEntry (:doc |)
+        'ensure-list $ %{} 'CodeEntry
           :code $ quote $ defn ensure-list (x)
             match
               try-decode-map-as x $ List app.model/DataValue
               (:ok xs) xs
               (:err _) ([])
-          :examples $ []
           :schema $ quote $ Fn model/DataValue
             -> $ List model/DataValue
-        'h-add $ %{} 'CodeEntry (:doc |)
+        'h-add $ %{} 'CodeEntry
           :code $ quote $ defn h-add (dispatch)
             fn (e d!)
               dispatch $ {} $ :type :add
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag Tag) (-> Unit)
             -> $ Fn respo.schema/RespoEvent
               Fn app.schema/Action (-> Unit) (:features :io :state)
               -> Unit
-        'h-delete $ %{} 'CodeEntry (:doc |)
+        'h-delete $ %{} 'CodeEntry
           :code $ quote $ defn h-delete (dispatch)
             fn (e d!)
               dispatch $ {} $ :type :delete
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag Tag) (-> Unit)
             -> $ Fn respo.schema/RespoEvent
               Fn app.schema/Action (-> Unit) (:features :io :state)
               -> Unit
-        'h-new $ %{} 'CodeEntry (:doc |)
+        'h-new $ %{} 'CodeEntry
           :code $ quote $ defn h-new (dispatch)
             fn (e d!)
               dispatch $ {} $ :type :new-module
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag Tag) (-> Unit)
             -> $ Fn respo.schema/RespoEvent
               Fn app.schema/Action (-> Unit) (:features :io :state)
               -> Unit
-        'h-preview $ %{} 'CodeEntry (:doc |)
+        'h-preview $ %{} 'CodeEntry
           :code $ quote $ defn h-preview (dispatch)
             fn (e d!)
               dispatch $ {} $ :type :preview
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag Tag) (-> Unit)
             -> $ Fn respo.schema/RespoEvent
               Fn app.schema/Action (-> Unit) (:features :io :state)
               -> Unit
-        'render-input $ %{} 'CodeEntry (:doc |)
+        'render-input $ %{} 'CodeEntry
           :code $ quote $ defn render-input (dispatch label k v kind)
             div
               {} $ :style $ {} (:display :flex) (:gap 6) (:margin-bottom 6)
@@ -727,11 +669,10 @@
                     :features :io :state
                   dispatch $ {} (:type kind) (:key k)
                     :value $ event-value e
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag InputActionValue) (-> Unit)
             , String Tag String Tag (-> respo.schema/Element)
-        'render-inspector $ %{} 'CodeEntry (:doc |)
+        'render-inspector $ %{} 'CodeEntry
           :code $ quote $ defn render-inspector (dispatch node)
             let
                 tag $ .unwrap-or (get node :tag) |div
@@ -747,12 +688,11 @@
                   span
                     {} $ :on-click $ h-delete dispatch
                     <> |Delete
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag InputActionValue) (-> Unit)
             Map Tag model/DataValue
             -> respo.schema/Element
-        'render-modules $ %{} 'CodeEntry (:doc |)
+        'render-modules $ %{} 'CodeEntry
           :code $ quote $ defn render-modules (dispatch store)
             let
                 modules $ decode-map-as
@@ -788,12 +728,11 @@
                                 :features :io :state
                               dispatch $ {} (:type :select-module) (:module id)
                           <> $ model/data->str $ .unwrap-or (get m :name) id
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag InputActionValue) (-> Unit)
             Map Tag model/DataValue
             -> respo.schema/Element
-        'render-node $ %{} 'CodeEntry (:doc |)
+        'render-node $ %{} 'CodeEntry
           :code $ quote $ defn render-node (node)
             let
                 tag $ to-tag $ model/data->str
@@ -809,9 +748,8 @@
                 merge props $ {} $ :style style
                 map-indexed children $ fn (i child)
                   [] i $ render-node $ decode-map-as child (Map Tag app.model/DataValue)
-          :examples $ []
           :schema $ quote $ Fn (Map Tag model/DataValue) (-> respo.schema/Element) (:features :js-ffi)
-        'render-preview $ %{} 'CodeEntry (:doc |)
+        'render-preview $ %{} 'CodeEntry
           :code $ quote $ defn render-preview (dispatch node)
             div
               {} $ :style $ {} (:position :fixed) (:top 0) (:left 0) (:right 0) (:bottom 0) (:background-color "|rgba(0,0,0,0.45)") (:padding 40) (:z-index 99)
@@ -823,12 +761,11 @@
                 div
                   {} $ :style $ {} (:margin-top 12)
                   render-node node
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag Tag) (-> Unit)
             Map Tag model/DataValue
             -> respo.schema/Element
-        'render-tree $ %{} 'CodeEntry (:doc |)
+        'render-tree $ %{} 'CodeEntry
           :code $ quote $ defn render-tree (dispatch node path focus-path)
             let
                 tag $ .unwrap-or (get node :tag) |div
@@ -848,7 +785,6 @@
                           decode-map-as child $ Map Tag app.model/DataValue
                           conj path idx
                           , focus-path
-          :examples $ []
           :schema $ quote $ Fn
             Fn (Map Tag TreeActionValue) (-> Unit)
             Map Tag model/DataValue
@@ -856,8 +792,7 @@
             List model/DataValue
             -> respo.schema/Element
             :features :js-ffi
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.view
-          :require (respo-ui.core :as ui)
-            respo.core :refer $ defcomp div span button input textarea a list-> create-list-element <> event-value
-            app.model :as model
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.view $ :require (respo-ui.core :as ui)
+          respo.core :refer $ defcomp div span button input textarea a list-> create-list-element <> event-value
+          app.model :as model
