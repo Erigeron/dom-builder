@@ -147,9 +147,11 @@
         'DataValue $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion DataValue Bool Number String Tag (List app.model/DataValue) (Map app.model/MapKey app.model/DataValue)
           :examples $ []
+          :schema $ quote UnionDef
         'MapKey $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion MapKey Tag String
           :examples $ []
+          :schema $ quote UnionDef
         'NodeField $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion NodeField Tag (Map Tag String)
             List $ Map Tag NodeField
